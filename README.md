@@ -6,12 +6,11 @@ Here I'll share some of my findings while reverse-engineering and trying to patc
 > **TL;DR:** True **240 Hz (`1,111.4 MHz`) cannot be enabled on the Samsung Odyssey G5 OLED (G50SF) by modifying the Novatek NT68500 scaler firmware alone.**  
 > Even after completely unlocking the NT68500 scaler to pass `>180 Hz` in true 1:1 bypass (zero frame skipping verified up to **`183.0 Hz`**), the panel's **`HCF25731A` T-Con** silently blanks the display (no OSD, zero `ERR_DET` / `ReadRErrorStatus` errors) whenever **`Out Dclk > ~841–844 MHz`** or **`Out VTotal < 1600`**.
 
-As a bonus, since I couldn't reach the goal, I deviced to patch the stock OSD shortcuts, so one of the **THREE (!)** fixed shortcuts to open the Source selection menu could be something more useful, because Samsung thought it would be a good idea to leave us with just one customizable shortcut (seriously, who designed this?!).
+As a bonus, since I couldn't reach the goal, I decided to patch the stock OSD shortcuts, so one of the **THREE (!)** fixed shortcuts to open the Source selection menu could be something more useful, because Samsung thought it would be a good idea to leave us with just one customizable shortcut (seriously, who designed this?!).
 
----
+
 
 ## 1. Hardware & Stock Firmware Overview
-
 | Item | Value |
 |---|---|
 | **Monitor** | Samsung Odyssey G5 OLED (G50SF, LS27FG500S****, 27" `2560 × 1440` 3rd-gen QD-OLED, stock `180 Hz`) |
@@ -22,10 +21,8 @@ As a bonus, since I couldn't reach the goal, I deviced to patch the stock OSD sh
 | **T-Con FW / Data** | `HCF25731A` / `H27AKANF22208050` |
 | **Panel / PBA Cell ID** | `1EQC03LS1F` |
 
----
 
 ## 2. Method
-
 For this project, parts of the stock firmware (officially available for [download from Samsung](https://www.samsung.com/support/model/LS27FG502SCXXK/#downloads) was decompiled and analyzed, with the help of an LLM connected to [Ghidra](https://github.com/nationalsecurityagency/ghidra) via [ghidraMCP](https://github.com/lauriewired/ghidramcp).
 
 The official firmware was compared to the one from the 240 Hz Odyssey G6 G61SD (`M-D6127GGAA-1004.2[2E0C].img`) to check for difference register values, timing tables, and any software limitation that would lock refresh rates greater than 180 Hz. One major difference is that the G61SD drives a **V-by-One 10-bit** panel output, whereas the G50SF driver **2 x 4-lane eDP 8-bit** (yes, it does use FRC for 10-bit).
@@ -34,7 +31,6 @@ Also, as an reference for the general system architecture, flashing process and 
 
 To inspect logs and interact with the monitor's UART, a USB to 3.3V TTL adapter based on CH340 was used.
 
----
 
 ## 3. Firmware Container (`NVTSC_IMG`) & Ghidra Setup
 
@@ -69,7 +65,6 @@ The `.img` file is a `3,656,000`-byte `NVTSC_IMG` container with a `0x20`-byte f
    - Naming a valid image `M-F5027GGAA-0000.0[XXXX].img` hits the explicit `usb_ver == 0` bypass in `__CompareVersion` (`rt=0x152CF8`), allowing flashing or downgrading regardless of the installed version (the firmware also logs `[USBCop] UPDATE_FORCE. Skip the Version Check` at `rt=0x153C14`).
    - *Note:* The `0000.0` bypass is **verified via disassembly** and was not live-tested on our unit because bumping the minor version (`1002.4` → `1002.5` → `1002.6`) worked cleanly on every flash.
 
----
 
 ## 4. Live UART Debug Process
 
@@ -123,7 +118,6 @@ With `USB PORT` set to **`LOG`** (not `DEBUG`) and a serial terminal connected a
 - **Avoid `2 → 4 → 2` and `2 → 3 → 9` panel info OSD options:** Both black-screen the monitor and hang the shell until the physical power button is pressed.
 - **`97. Print On/Off`:** Avoid enabling `8. tcon` (it floods UART). If logs flood the console, open the regular monitor OSD to pause log output and run `97 → 25` (`clear All save eerpom`). Enable `4. inputTiming` → `1` (`SECLIB_SLOG_D1_LV`) for clean mode-switch diagnostics.
 
----
 
 ## 5. Scaler Reverse-Engineering Findings
 
@@ -156,7 +150,6 @@ G50SF (`rt=0x1211A0`) hardcodes `0xCF014740[7:6] = 0x40` (Gear 1) and `SetDPLL` 
 ### E. `Leon2S` eDP TX (`DPTX_SetBrilliantMode @ 0xA0075094..0xA007537C`)
 `Leon2S` dynamically computes eDP Transfer Unit (`TU`) size for RBR/HBR1/HBR2/HBR3; its only pixel-clock threshold is `0x2BB` (`699 MHz` per port = `1,398 MHz` total). There is no `420 MHz` or `840 MHz` cap in `Leon2S`, and live `SUB UART` logs confirm eDP stays trained (`no DPTX Training Lost`) above `840 MHz`.
 
----
 
 ## 6. Safely modify & flash builds
 
@@ -171,7 +164,6 @@ All builds were derived from stock `1002.3`, kept `0x000000..0x02CEBF` and check
 | `M-F5027GGAA-1002.6[8100].img` | `C5D2088CF33DD3B519762B3A80D9862C0ED509C6DD5CBED959B09A47A4F6D9A8` | 51 bytes | Lowered `vtotal_min` (`1600 → 1464`) in Panel Struct Row 0/2. Proved `HCF25731A` T-Con also rejects `VTotal < 1600` in 1:1 bypass. |
 | `M-F5027GGAA-1002.7[7C00].img` | `ADCA6B7FD1EF5826AD3289020AF598EACF8F8DAA2C22648ADA0B025676A2B5F0` | 26 bytes | **Stock `1002.3` timing + OSD QoL mod:** remaps OSD-closed `Right` jog key from duplicate Input Switch to **Picture → Picture Mode**, and patches Service Function 5s Left-hold to reset `Panel Ch. No.` to `0` without wiping `Panel On Time`. |
 
----
 
 ## 7. Hardware Test Matrix
 
@@ -193,7 +185,6 @@ All 1:1 bypass tests below were run with **Adaptive-Sync ON** unless noted:
 | `200–210 Hz` (Adaptive-Sync **OFF**) | `833 MHz` | `1608` | **Skips frames** | `Sec_APPCustomerFRCControl` forces `180 Hz` FRC |
 | `239 Hz` (Adaptive-Sync **OFF**) | `1,045 MHz` | `1608` | **Tangled** (cold boot) | Exceeds DPLL0 Gear 1 `940 MHz` ceiling |
 
----
 
 ## 8. Bonus: Practical OSD Mod (`1002.7`): Right-Key Picture Mode Shortcut & `Panel Ch. No.` Reset
 
@@ -230,7 +221,6 @@ Two in-place 4-byte patches in `0x1FB85C` turn the 5-second Left-hold into a cle
 - `rt=0x1FB86C` (`f=0x22874C`): `add %o2, 0x1, %o1` (`92 02 A0 01`) → `mov 0x0, %o1` (`92 10 20 00`) — stores `0` instead of incrementing.
 - `rt=0x1FB878` (`f=0x228758`): `call 0x1D8A80` (`7F FF 74 82`) → `nop` (`01 00 00 00`) — skips resetting `Panel On Time` (`id = 0x0F`), while `0x1FB884` still calls `0x1D8A80(0x10, 0)` to save `Panel Ch. No. = 0` to NVRAM.
 
----
 
 ## 9. Notes for Future Researchers
 
