@@ -160,9 +160,9 @@ All builds were derived from stock `1002.3`, kept `0x000000..0x02CEBF` and check
 | Build | SHA-256 | Diffs vs Stock | Purpose & Outcome |
 |---|---|---|---|
 | `M-F5027GGAA-1002.4[7DE6].img` | — | 30 bytes | Raised Panel Struct Row 0/2 + `FUN_0016af64` + OOR cap (`180→240 Hz`). Enabled `>180 Hz` input, but scaler gates forced FRC frame-skipping + top-edge glitches. |
-| `M-F5027GGAA-1002.5[80E7].img` | `F910FFA4DAB68668BC56262D33ECE551AEAD42798E3379ACFE6D9A8489AF25D3` | 47 bytes | Added all 8 scaler gate unlocks (`241–242.1 Hz`). Achieved **true 1:1 bypass (`Output SyncInOutLock : 1`, `Check_input_V_lock = 5`, zero frame skipping) up to `183.0 Hz @ 2880×1600` (`840.9 MHz`)**. |
-| `M-F5027GGAA-1002.6[8100].img` | `C5D2088CF33DD3B519762B3A80D9862C0ED509C6DD5CBED959B09A47A4F6D9A8` | 51 bytes | Lowered `vtotal_min` (`1600 → 1464`) in Panel Struct Row 0/2. Proved `HCF25731A` T-Con also rejects `VTotal < 1600` in 1:1 bypass. |
-| `M-F5027GGAA-1002.7[7C00].img` | `ADCA6B7FD1EF5826AD3289020AF598EACF8F8DAA2C22648ADA0B025676A2B5F0` | 26 bytes | **Stock `1002.3` timing + OSD QoL mod:** remaps OSD-closed `Right` jog key from duplicate Input Switch to **Picture → Picture Mode**, and patches Service Function 5s Left-hold to reset `Panel Ch. No.` to `0` without wiping `Panel On Time`. |
+| `M-F5027GGAA-1002.5[80E7].img` | F910FFA4DAB68668BC56262D33ECE551 AEAD42798E3379ACFE6D9A8489AF25D3 | 47 bytes | Added all 8 scaler gate unlocks (`241–242.1 Hz`). Achieved **true 1:1 bypass (`Output SyncInOutLock : 1`, `Check_input_V_lock = 5`, zero frame skipping) up to `183.0 Hz @ 2880×1600` (`840.9 MHz`)**. |
+| `M-F5027GGAA-1002.6[8100].img` | C5D2088CF33DD3B519762B3A80D9862C 0ED509C6DD5CBED959B09A47A4F6D9A8 | 51 bytes | Lowered `vtotal_min` (`1600 → 1464`) in Panel Struct Row 0/2. Proved `HCF25731A` T-Con also rejects `VTotal < 1600` in 1:1 bypass. |
+| `M-F5027GGAA-1002.7[7C00].img` | ADCA6B7FD1EF5826AD3289020AF598EA CF8F8DAA2C22648ADA0B025676A2B5F0 | 26 bytes | **Stock `1002.3` timing + OSD QoL mod:** remaps OSD-closed `Right` jog key from duplicate Input Switch to **Picture → Picture Mode**, and patches Service Function 5s Left-hold to reset `Panel Ch. No.` to `0` without wiping `Panel On Time`. |
 
 
 ## 7. Hardware Test Matrix
