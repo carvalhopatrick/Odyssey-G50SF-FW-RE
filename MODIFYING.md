@@ -1,86 +1,66 @@
-# Modifying the firmware
+# Modifying Samsung Odyssey G5 OLED (G50SF) Firmware
 
-A mistake in a modified firmware can make the monitor unusable, and in the worst case the monitor can no longer
-receive a new firmware. This guide explains why, which changes are safe, and how to build a modified file step by
-step.
+*Adapted from the Novatek NT68500 safety guide in [Cainam-git/MPG321URX-FW-DECOMP](https://github.com/Cainam-git/MPG321URX-FW-DECOMP) for the Samsung Odyssey G5 OLED (G50SF).*
+
+A mistake in a modified firmware can make the monitor unusable, and in the worst case the monitor can no longer receive a new firmware over USB. This guide explains why, which changes are safe on the G50SF (`Novatek NT68500`), and how to build and verify a modified `.img` step by step.
 
 ## Why some mistakes cannot be undone
 
-New firmware reaches the monitor through MSI Gaming Intelligence. The update path only works while the monitor runs
-normally:
+New firmware reaches the monitor through a FAT32 USB drive plugged into the rear **`SERVICE`** USB-A port (**Support → Software Update** in the OSD, with `USB PORT` set to `UPDATE`). That update path only works while the monitor boots normally:
 
-1. The helper processor (8051) starts first and starts the main processor.
-2. The main processor works through its start-up code, shows the logo and enters its main loop.
-3. Only the main loop answers MSI's update tool and opens the helper processor's update channel.
-4. The helper processor checks that the main processor stays alive. If it stops responding, the helper processor
-   switches everything off.
+1. The helper processor (8051) starts first and starts the main processor (`Leon2M`) and sub-processor (`Leon2S`).
+2. `Leon2M` runs its start-up code, initializes hardware/OSD, and enters its main loop.
+3. Only the main loop drives the OSD and triggers the USB update routine (`__CompareVersion` / USB copier).
+4. If `Leon2M` hangs or crashes **before reaching its main loop**, the OSD and USB update path never come up.
 
-A change that makes the main processor stop **before its main loop** takes the update path down with it. Every
-restart runs into the same problem, and the monitor can no longer be updated through MSI's tool.
+There is no blind hardware button combo or secondary fallback slot to recover from a boot failure — recovering a monitor whose `Leon2M` never reaches its main loop requires writing the SPI flash externally with a hardware flash programmer.
 
-The firmware offers no way back from this. The boot loader of the helper processor checks nothing and has no
-update mode, no key combination and no second copy to fall back on, and the update agent on the USB controller
-only writes when the main processor commands it (see the [update path](MAP.md#update-path)). The flash chip of
-a monitor whose main processor no longer reaches its main loop has to be written from outside, with a flash programmer (a hardware tool connected to the flash chip on the circuit
-board); this repository describes no procedure for that.
-
-A change that only affects the main loop is far less dangerous. In the worst case the picture is wrong, but the
-monitor still answers the update tool, and the original firmware can be flashed back.
-
-The [firmware map](MAP.md) has the details of the start-up sequence and the update path.
+A change that only affects the main loop (for example, OSD key handling or display timing selection) is far safer: even if the PC video output goes black, disconnecting the video cable lets the monitor boot into its No-Signal / Freerun OSD so you can flash stock firmware back via USB.
 
 ## Rules for safe changes
 
-These rules are for changes made directly in the firmware file. In the [linked build](LINKING.md) of the two LEON
-processors code can grow and move, but it is proven on the PC only. Until a firmware built that way has been tested
-on a monitor with a way to recover it, the rules below stand.
+These rules apply to in-place binary patches on the stock G50SF firmware (`M-F5027GGAA-1002.3[7DE5].img`):
 
 | Rule | Why |
 |---|---|
-| **Change existing values only.** Modify numbers, constants or data inside functions whose source is understood, at their original location. | The surrounding code stays exactly as MSI built it, and the effect of the change can be worked out from the source. |
-| **Never add code.** No new code in unused areas of the file, no jumps to new code, no hooks. | Added code can only be reached through a new jump, and a wrong jump fails before anything can be checked. |
-| **Stay off the start-up path.** Leave functions that run before the main loop unchanged, unless the change provably gives the same result during start-up. | A fault there makes the monitor unrecoverable (see above). |
-| **Keep the no-signal behaviour.** When a changed function also runs at start-up, its result with no input connected must stay exactly the same. | Start-up then follows the original path. |
-| **Never touch the boot loader.** 8051 bank 0, the partition table and the slot area (file offsets 0x0000–0x7FFF) stay unchanged. | They decide which firmware the monitor starts. |
-| **Use CPU addresses for branches.** If a branch must change, compute it from the CPU address (file offset − 0x108000), not from the number in a Ghidra function name. | The two numberings differ by 0xA0060000. A branch computed from the wrong numbering jumps to an address where no code exists. |
-| **Do not read another processor's memory.** | Each processor has its own memory; addresses of one processor mean nothing to another. |
-
-**Menu texts and fonts** are the one part that is changed in the source, not in place: the build of `src/osd/` moves
-texts inside the menu area, rewrites the tables that point to them and keeps every address that code or records
-outside the area refer to (see [Menu fonts and texts](OSD-TEXT.md#changing-a-text-or-a-glyph)). No firmware file
-built that way has been run on a monitor, and whether a changed menu area can disturb start-up has not been examined.
+| **Change existing values/instructions in place.** Modify constants, table entries, or instructions inside functions whose behavior is fully understood, at their original location. | Surrounding code and layout stay intact, and the exact effect can be verified by side-by-side disassembly. |
+| **Never add code.** No new code in unused areas of the file, no code caves, no hooks. | Added code requires extra jumps and risks corrupting unmapped or checksummed regions. |
+| **Stay off the start-up path.** Leave functions that run before the main loop unchanged, unless the change provably gives the same result during start-up. | A fault during start-up takes down the USB update path (see above). |
+| **Keep the no-signal behaviour.** When a changed function can run without a video signal, its result with no input connected must stay identical to stock. | Ensures you can always unplug video cables, open the OSD, and flash back to stock. |
+| **Never touch the boot loader or checksummed sections.** Keep the `NVTSC_IMG` file header (`0x000000..0x00001F`), 8051 bootloader/banks (`Sections [0]–[4]`, `0x000020..0x02CE9F`), `Leon2M` reset/startup vectors (`0x02CEC0..0x02DFFF`), `Leon2S` (`Section [7]`, `0x347680..0x37B77F`), and tail sections (`[8]–[9]`, `0x37B780..0x37C93F`) byte-identical unless deliberately updating their section checksums. | Sections `[0]–[4]` and `[7]–[9]` have active per-section checksums, and `[0]–[4]` control how the monitor boots. |
+| **Use CPU runtime addresses for branches.** Compute SPARC branch/call displacements from runtime addresses, not file offsets:<br>• `Leon2M` Section `[5]` (`0x02CEC0..0x21CEBF`): `rt = file - 0x02CEC0`<br>• `Leon2M` Section `[6]` (`0x21CEE0..0x34767F`): `rt = file - 0x02CEE0`<br>• `Leon2S` Section `[7]` (`0x3476A0..0x37B77F`): `rt = file + 0x9FD18960` | A branch computed from file offsets jumps to the wrong address. |
+| **Do not cross processor address spaces.** | `Leon2M`, `Leon2S`, and the 8051 have separate address maps. |
+| **Never cross-flash other models.** | For example, Odyssey G6 (`M-D6127GGAA`) uses **Vx1 10-bit** panel output, whereas G50SF (`M-F5027GGAA`) uses **2-port × 4-lane eDP 8-bit**. |
 
 ## Building a modified file
 
-Work through every step for every build.
+Work through every step for every build:
 
-1. **Start from the official file.** Use an unmodified copy of `firmware/MSI_MPG321URX_V021_7F69.bin`, and check its
-   size (2,820,096 bytes) and SHA-256 (see the [firmware overview](../firmware/README.md)).
-2. **Check before changing.** Confirm that every byte you are about to change still has its original value.
-3. **Compare the whole file.** Afterwards, exactly the planned bytes must differ, and nothing else.
-4. **Check the protected areas.** Confirm that the boot loader, partition table and slot area (0x0000–0x7FFF) and the
-   start-up functions are byte-identical to the original.
-5. **Read the result back.** Disassemble the changed function from both files. Only the intended instructions may
-   differ, and every jump target must be the same.
-6. **Work out the behaviour.** For every case that matters, including the no-signal case, work out from the changed
-   instructions what the function now does, and compare it with the original.
-7. **Name the file.** MSI's tool expects `MSI_MPG321URX_V021_XXXX.bin`, where `XXXX` is the 16-bit sum of all bytes
-   in the file, in uppercase hexadecimal. Compute it from the finished file.
-8. **Get a second check.** Have someone (or a separate tool) repeat steps 1 to 7 from the files alone. If the results
-   differ in any way, stop.
+1. **Start from the official stock file.** Use an unmodified copy of `M-F5027GGAA-1002.3[7DE5].img` and verify:
+   - Size: **`3,656,000` bytes**
+   - SHA-256: **`CCB59CC7185B74ABBBD3D5793F7CC5021CEEE98AE93424A684681F5C56E0B0EA`**
+2. **Check before changing.** Assert that every byte you are about to modify matches its expected stock value (including the `CHK` bytes `E5 7D 00` at `0x12CED7..0x12CED9`).
+3. **Update the `CHK` block and whole-file checksum.**
+   - Solve `S` (`0x0000..0xFFFF`) and the single padding byte at `0x12CED9` (`0x00..0xFF`) so that `LE16(0x12CED7..0x12CED8) == Sum16(0..EOF) == S`.
+   - Leave the internal version string `M-F5027GGAA-1002.3` (`f=0x28F778`) untouched so future updates and stock rollbacks remain accepted.
+4. **Compare the whole file.** Diff stock against the output byte-by-byte; only the exact planned instruction/data bytes and `0x12CED7..0x12CED9` may differ.
+5. **Check the protected areas.** Confirm `0x000000..0x02DFFF` (header, 8051 bootloader/banks, `Leon2M` startup vectors), `0x28F770..0x28F79F` (internal version string), and all active-checksum `NVTSC_IMG` sections (`[0]–[4]`, `[7]–[9]`) have `0` diffs and passing section checksums.
+6. **Read back and disassemble.** Disassemble every modified site from both stock and patched files. Verify that only the intended instructions changed, every branch/call target resolves to the exact CPU runtime address, and delay slots are valid.
+7. **Name the file.** Samsung's USB updater expects `M-F5027GGAA-1002.X[XXXX].img`, where:
+   - `XXXX` is `Sum16(0..EOF)` in uppercase 4-digit hex (matching `LE16(0x12CED7..8)`).
+   - `1002.X` is higher than the running firmware's internal version (`1002.3`, e.g. `1002.4`, `1002.5`, `1002.7`).
+8. **Run an independent verification pass.** Re-run steps 1–7 from the two `.img` files alone using a separate verification script before flashing.
 
 ## Flashing and recovery
 
-- MSI Gaming Intelligence has accepted every modified file that was named this way. It refuses versions it considers
-  too old, such as FW.016.
-- Keep the official FW.021 file at hand. If a change gives a wrong or black picture but the monitor still responds,
-  disconnect the video source, restart the monitor and flash the official file again.
-- Never interrupt the power while flashing. An update that is cut off leaves the flash partly written, and the boot
-  loader starts whatever is there without checking it.
+- **USB port mode:** Ensure `USB PORT` in the Service Menu is set to `UPDATE` (it resets to `UPDATE` automatically after a power cycle).
+- **Never interrupt power while flashing.** Power loss mid-write leaves the SPI flash partially written with no recovery path.
+- **Rolling back to stock `1002.3`:** Keep an unmodified copy of `M-F5027GGAA-1002.3[7DE5].img` on hand. Because `__CompareVersion` (`rt=0x152CB0`) compares the USB filename version against the internal `1002.3` string and checks `[XXXX]` only against `Sum16(0..EOF)` / `LE16(0x12CED7..8)`, you can roll back cleanly by copying stock `1002.3` to the USB drive and renaming it to a higher minor version such as `M-F5027GGAA-1002.8[7DE5].img` (no bytes inside the file need to change).
+  - *(Disassembly at `rt=0x152CF8` also shows that naming a valid image `M-F5027GGAA-0000.0[XXXX].img` bypasses the version check, though this was not live-tested on our unit.)*
+- **If a video timing patch gives a black screen:** Unplug all DisplayPort/HDMI cables, power-cycle the monitor so it enters No-Signal / Freerun mode, and flash stock via USB.
 
-## Example
+## Examples in this repository
 
-The two versions in `firmware/custom/` follow these rules. Each changes only the numbers in a few instructions of
-the panel mode selection (`SYSAPI_GetPanelParamStruct` (`FUN_a00dac38`)), adds no code, and gives the same result
-as the original when no signal is connected. The [firmware overview](../firmware/README.md) describes what they
-change and why; the [worked example](EXAMPLE-PANEL-MODE.md) reads the function line by line.
+See [G50SF-240Hz-RE-Findings.md](G50SF-240Hz-RE-Findings.md) for full details of builds verified against these rules:
+- `M-F5027GGAA-1002.5[80E7].img` (47-byte diff): Unlocked scaler `180 Hz` gates and Panel Struct limits (`183.0 Hz @ 2880×1600` zero-frame-skip verified).
+- `M-F5027GGAA-1002.7[7C00].img` (26-byte diff): Stock `1002.3` timing with the OSD-closed `Right` jog key remapped from duplicate Input Switch to **Picture → Picture Mode** (`0x1E74C0..0x1E74CC`) and Service Function 5-second Left-hold patched to reset `Panel Ch. No.` to `0` (`0x1FB86C`, `0x1FB878`).
