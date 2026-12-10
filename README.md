@@ -23,7 +23,7 @@ As a bonus, since I couldn't reach the goal, I decided to patch the stock OSD sh
 
 
 ## 2. Method
-For this project, parts of the stock firmware (officially available for [download from Samsung](https://www.samsung.com/support/model/LS27FG502SCXXK/#downloads) was decompiled and analyzed, with the help of an LLM connected to [Ghidra](https://github.com/nationalsecurityagency/ghidra) via [ghidraMCP](https://github.com/lauriewired/ghidramcp).
+For this project, the stock firmware (officially available for [download from Samsung](https://www.samsung.com/support/model/LS27FG502SCXXK/#downloads)) was decompiled and analyzed, with the help of an LLM connected to [Ghidra](https://github.com/nationalsecurityagency/ghidra) via [ghidraMCP](https://github.com/lauriewired/ghidramcp).
 
 The official firmware was compared to the one from the 240 Hz Odyssey G6 G61SD (`M-D6127GGAA-1004.2[2E0C].img`) to check for difference register values, timing tables, and any software limitation that would lock refresh rates greater than 180 Hz. One major difference is that the G61SD drives a **V-by-One 10-bit** panel output, whereas the G50SF driver **2 x 4-lane eDP 8-bit** (yes, it does use FRC for 10-bit).
 
