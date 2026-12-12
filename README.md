@@ -4,7 +4,7 @@ Here I'll share some of my findings while reverse-engineering and trying to patc
 
 > [!NOTE]
 > **TL;DR:** True **240 Hz (`1,111.4 MHz`) cannot be enabled on the Samsung Odyssey G5 OLED (G50SF) by modifying the Novatek NT68500 scaler firmware alone.**  
-> Even after completely unlocking the NT68500 scaler to pass `>180 Hz` in true 1:1 bypass (zero frame skipping verified up to **`183.0 Hz`**), the panel's **`HCF25731A` T-Con** silently blanks the display (no OSD, zero `ERR_DET` / `ReadRErrorStatus` errors) whenever **`Out Dclk > ~841–844 MHz`** or **`Out VTotal < 1600`**.
+> Even after completely unlocking the NT68500 scaler to pass `>180 Hz` in true 1:1 bypass (zero frame skipping verified up to **`183.0 Hz`**), the panel's **`HCF25731A` T-Con** silently blanks the display (no OSD, zero `ERR_DET` / `ReadRErrorStatus` errors) whenever **`Out Dclk > ~841–844 MHz`** or **`Out VTotal < 1600 px`**.
 
 As a bonus, since I couldn't reach the goal, I decided to patch the stock OSD shortcuts, so one of the **THREE (!)** fixed shortcuts to open the Source selection menu could be something more useful, because Samsung thought it would be a good idea to leave us with just one customizable shortcut (seriously, who designed this?!).
 
