@@ -1,5 +1,5 @@
-- For HDR Tone Mapping modes analysis (Active vs. Static), check [HDR modes.md](HDR mods.md).
-- For the OSD mod (changing one of the directional shortcut keys to another function), [OSD mods.md](OSD mods.md)
+- For HDR Tone Mapping modes analysis (Active vs. Static), check [HDR modes.md](HDR%20mods.md).
+- For the OSD mod (changing one of the directional shortcut keys to another function), [OSD mods.md](OS%20mods.md)
 - For the main write-up of trying to patch higher refresh rates into the monitor, keep reading here.
 
 
