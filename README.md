@@ -1,7 +1,9 @@
-- For HDR Tone Mapping modes analysis (Active vs. Static), check [HDR modes.md](HDR%20mods.md).
-- For the Contrast Enhancer modes analysis, check [Contrast enhancer.md](Contrast%20enhancer.md)
-- For the OSD mod (changing one of the directional shortcut keys to another function), [OSD mods.md](OS%20mods.md)
-- For the main write-up of trying to patch higher refresh rates into the monitor, keep reading here.
+- For the main write-up of trying to patch higher refresh rates into the monitor, keep reading this file.
+- Analysis of other features from the firmware:
+	- [HDR modes.md](HDR%20mods.md) - HDR Tone Mapping (Active vs. Static)
+	- [Contrast enhancer.md](Contrast%20enhancer.md)
+	- [Black Equalizer.md](Black%20Equalizer.md)
+	- [OSD mods.md](OS%20mods.md) - OSD mod that I made, changing one of the directional shortcut keys to another function
 
 
 # Samsung Odyssey G5 OLED (G50SF) — 240 Hz Firmware Reverse-Engineering Findings
