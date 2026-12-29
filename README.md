@@ -3,6 +3,7 @@
 	- [HDR modes.md](HDR%20mods.md) - HDR Tone Mapping (Active vs. Static)
 	- [Contrast enhancer.md](Contrast%20enhancer.md)
 	- [Black Equalizer.md](Black%20Equalizer.md)
+	- [Color Space.md](Color%20Space.md) - Auto/Normal/Native
 	- [OSD mods.md](OS%20mods.md) - OSD mod that I made, changing one of the directional shortcut keys to another function
 
 
